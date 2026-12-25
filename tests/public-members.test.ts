@@ -21,8 +21,7 @@ const changed=async()=>{const {refreshPublicMembers}=await load();try{refreshPub
 test('visitors share one read, refreshed behind them and never older than 15 minutes',async()=>{
  assert.deepEqual(await Promise.all([seen(),seen(),seen()]),['one','one','one']);
  assert.equal(reads,1);
- for(const secret of ['auth_user_id','is_admin','rejection_feedback'])assert.ok(!lastUrl.includes(secret),secret);
- assert.ok(!/select=[^&]*school_email/.test(lastUrl));
+ for(const secret of ['school_email','auth_user_id','is_admin','rejection_feedback'])assert.ok(!lastUrl.includes(secret),secret);
  bio='two';now+=4*60_000;assert.equal(await seen(),'one');assert.equal(reads,1);
  now+=2*60_000;assert.equal(await seen(),'one');await settle();assert.equal(reads,2);assert.equal(await seen(),'two');
  bio='three';now+=16*60_000;assert.equal(await seen(),'three');

@@ -4,7 +4,8 @@ import Footer from "@/components/Footer";
 import Link from "@/components/Link";
 import styles from "./page.module.css";
 import { createClient } from "@/lib/supabase/server";
-import { getSharedProfile, hasSessionCookie, type MemberWithRelations } from "@/lib/supabase/public-members";
+import { createStaticClient } from "@/lib/supabase/static";
+import { getSharedProfile, hasSessionCookie, PUBLIC_COLUMNS, type MemberWithRelations } from "@/lib/supabase/public-members";
 import { notFound } from "next/navigation";
 import { getNextAvailableTerm, getTermsWithStatus } from "@/lib/termUtils";
 import type { Metadata } from "next";
@@ -14,16 +15,25 @@ import type { EditableFields, ExperienceEntry, LeadershipEntry } from "@/compone
 import { PROGRAMS } from "@/data/programs";
 
 
-// Signed-out visitors share a copy of the public profile. A signed-in member's
-// read uses their own client, once per server render, and is never shared.
+const getUser = cache(async () =>
+  (await hasSessionCookie()) ? (await (await createClient()).auth.getUser()).data.user : null);
+
+// Members see their own profile live, and reviewers the ones waiting for them:
+// that read is never shared. Everyone else's comes from the public copy.
 const getProfile = cache(async (slug: string) => {
+  if (await getUser()) {
+    const { data, error } = await (await createClient()).from("members")
+      .select("*, member_experiences (*), member_leadership (*)")
+      .eq("slug", slug).maybeSingle<MemberWithRelations>();
+    if (error) throw error;
+    if (data) return data;
+  }
   const shared = await getSharedProfile(slug);
   if (shared) return shared;
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("members")
-    .select("*, member_experiences (*), member_leadership (*)")
-    .eq("slug", slug).single<MemberWithRelations>();
-  if (error && error.code !== "PGRST116") throw error;
+  // Published moments ago outside the app, or the shared read failed.
+  const { data, error } = await createStaticClient().from("members")
+    .select(PUBLIC_COLUMNS).eq("slug", slug).maybeSingle<MemberWithRelations>();
+  if (error) throw error;
   return data;
 });
 
@@ -68,8 +78,7 @@ export default async function PersonDetail({
     notFound();
   }
 
-  const supabase = await createClient();
-  const user = (await hasSessionCookie()) ? (await supabase.auth.getUser()).data.user : null;
+  const user = await getUser();
   const isOwner = Boolean(user && member.auth_user_id === user.id);
 
   // Only allow the member themselves or an admin to view unapproved / non-approved profiles
@@ -77,7 +86,7 @@ export default async function PersonDetail({
   if (!member.is_approved) {
     let isAdmin = false;
     if (user && !isOwner) {
-      const { data: viewer } = (await supabase
+      const { data: viewer } = (await (await createClient())
         .from("members")
         .select("is_admin")
         .eq("auth_user_id", user.id)
