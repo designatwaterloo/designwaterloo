@@ -35,6 +35,34 @@ test('signed-out visitors share public pages, and a change reaches the next visi
   expect((await visit('/directory')).html).not.toContain('session-fixture');
 });
 
+test('a member can open someone else’s public profile, and never gets private details', async ({ page, context, request }) => {
+  await context.route('**/*', r => ['localhost', '127.0.0.1'].includes(new URL(r.request().url()).hostname) ? r.continue() : r.abort());
+  await request.post(control, { data: { reset: true } });
+  await page.goto('/sign-in');
+  await page.getByRole('button', { name: 'Sign in with LEARN' }).click();
+  await expect(page.getByRole('heading', { name: 'Your profile', exact: true })).toBeVisible();
+  await context.request.post('/api/revalidate-profile', { data: { slug: 'session-fixture' } });
+  // The profile now belongs to someone else, so the member's own read finds nothing.
+  await request.post(control, { data: { member: { auth_user_id: '33333333-3333-4333-8333-333333333333', bio: 'Someone else.' } } });
+  for (const visitor of [context.request, request]) {
+    const response = await visitor.get('/@session-fixture');
+    expect(response.status()).toBe(200);
+    const html = await response.text();
+    expect(html).toContain('Someone else.');
+    expect(html).not.toContain('Edit Profile');
+    expect(html).not.toContain('school_email');
+  }
+  expect(await (await context.request.get('/api/directory-count')).json()).toEqual({ count: 1 });
+});
+
+test('the menu shows a signed-out visitor how many people are in the directory', async ({ page, context, request }) => {
+  await context.route('**/*', r => ['localhost', '127.0.0.1'].includes(new URL(r.request().url()).hostname) ? r.continue() : r.abort());
+  await request.post(control, { data: { reset: true } });
+  await page.goto('/about');
+  await page.getByRole('button', { name: 'Open navigation' }).click();
+  await expect(page.locator('dialog a[href="/directory"] sup:visible')).toHaveText('1');
+});
+
 test('an outage is not remembered as an empty directory', async ({ page, context, request }) => {
   await context.route('**/*', r => ['localhost', '127.0.0.1'].includes(new URL(r.request().url()).hostname) ? r.continue() : r.abort());
   await request.post(control, { data: { reset: true } });

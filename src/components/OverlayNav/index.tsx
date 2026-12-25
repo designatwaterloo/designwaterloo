@@ -37,17 +37,12 @@ export default function OverlayNav({ isOpen, onClose }: OverlayNavProps) {
   // Fetch counts when nav opens
   useEffect(() => {
     if (!isOpen) return;
-    const supabase = createClient();
-
-    supabase
-      .from("members")
-      .select("*", { count: "exact", head: true })
-      .eq("onboarding_completed", true)
-      .eq("is_approved", true)
-      .then(({ count }) => setDirectoryCount(count));
+    fetch("/api/directory-count")
+      .then((response) => (response.ok ? response.json() : null))
+      .then((body) => setDirectoryCount(body?.count ?? null), () => {});
 
     if (member?.is_admin) {
-      supabase
+      createClient()
         .from("members")
         .select("*", { count: "exact", head: true })
         .eq("onboarding_completed", true)

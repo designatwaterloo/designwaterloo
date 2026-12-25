@@ -3,7 +3,6 @@ import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import type { Member, MemberExperience, MemberLeadership } from "@/types/database";
 import { createStaticClient } from "./static";
-import { TEST_ACCOUNT_EMAIL_SUFFIX } from "./test-accounts";
 
 // The public directory with everyone's profile, read once and shared between
 // signed-out visitors. Everything here uses the anonymous client, so the
@@ -20,8 +19,8 @@ export interface MemberWithRelations extends Member {
   member_leadership: MemberLeadership[];
 }
 
-// Only what public pages show. School emails and account ids stay out.
-const COLUMNS = "id, created_at, member_id, first_name, last_name, slug, school, program, graduating_class, bio, " +
+// Only what public pages show. A signed-out visitor may read nothing else.
+export const PUBLIC_COLUMNS = "id, created_at, member_id, first_name, last_name, slug, school, program, graduating_class, bio, " +
   "public_email, specialties, work_schedule, profile_image_url, linkedin, portfolio, instagram, twitter, github, " +
   "behance, dribbble, is_approved, review_status, member_experiences (*), member_leadership (*)";
 
@@ -45,10 +44,9 @@ function read(): Promise<MemberWithRelations[]> {
   const reading = (async () => {
     const { data, error } = await createStaticClient()
       .from("members")
-      .select(COLUMNS)
+      .select(PUBLIC_COLUMNS)
       .eq("onboarding_completed", true)
       .eq("is_approved", true)
-      .not("school_email", "ilike", `%${TEST_ACCOUNT_EMAIL_SUFFIX}`)
       .order("member_id", { ascending: true });
     // Thrown, so an outage is never remembered as an empty directory.
     if (error) throw new Error(`Could not load the directory: ${error.message}`);
@@ -76,12 +74,8 @@ export async function hasSessionCookie() {
   return (await cookies()).getAll().some(({ name }) => /^sb-.+-auth-token(?:\.\d+)?$/.test(name));
 }
 
-/**
- * The shared copy of a directory member's profile, for signed-out visitors.
- * Null means look it up live: for a signed-in member, an old username, or a made-up one.
- */
+/** The shared copy of a directory member's profile. Null for an old, unpublished or made-up username. */
 export const getSharedProfile = cache(async (slug: string): Promise<MemberWithRelations | null> => {
-  if (await hasSessionCookie()) return null;
   const members = await getPublicMembers().catch(() => []);
   return members.find((member) => member.slug === slug) ?? null;
 });

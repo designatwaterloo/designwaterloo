@@ -280,11 +280,6 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     res.setHeader("Content-Range", "0-0/1");
-    if (req.method === "HEAD") {
-      res.writeHead(200);
-      res.end();
-      return;
-    }
     if (req.method === "PATCH") {
       if (failSave) { send({ message: "Synthetic save outage" }, 503); return; }
       if (!token || (!tokens.has(token) && token !== "synthetic-service-key")) {
@@ -302,7 +297,22 @@ const server = http.createServer(async (req, res) => {
     const slug = url.searchParams.get("slug"),
       auth = url.searchParams.get("auth_user_id");
     const approved = url.searchParams.get("is_approved");
-    const matches =
+    // Whole rows for the member and staff; the app asks for public columns otherwise.
+    const signedIn = !!token && tokens.has(token);
+    const staff = token === "synthetic-service-key" || member.is_admin && member.auth_user_id === id ||
+      user.app_metadata.design_waterloo_role === "admin" && member.review_status === "pending_review";
+    const asked = url.search.replace(/member_(experiences|leadership)(\s|%20|\+)*(\(|%28)\*(\)|%29)/g, "");
+    if (!signedIn && token !== "synthetic-service-key" && /select=([^&]*(,|%2C))?(\*|%2A)|school_email|auth_user_id|is_admin|rejection_feedback|rejected_at|submitted_at|updated_at|profile_image_path|slug_confirmed/i.test(asked)) {
+      send({ message: "permission denied for table members", code: "42501" }, 401);
+      return;
+    }
+    if (req.method === "HEAD") {
+      res.writeHead(200);
+      res.end();
+      return;
+    }
+    const readable = signedIn ? member.auth_user_id === id || staff : true;
+    const matches = readable &&
       (!slug || slug === `eq.${member.slug}`) && (!auth || auth === `eq.${id}`) &&
       (!approved || approved === `eq.${member.is_approved}`);
     send(
