@@ -1,5 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { NextResponse, type NextRequest } from "next/server";
+import { refreshPublicMembers } from "@/lib/supabase/public-members";
 import { requireAdmin, createAdminClient } from "@/lib/supabase/admin-guard";
 
 export async function POST(
@@ -20,6 +21,7 @@ export async function POST(
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
   if (!data) return NextResponse.json({error:"This submission is no longer awaiting review."},{status:409});
+  refreshPublicMembers();
   revalidatePath("/directory");
   revalidatePath("/@" + data.slug);
   revalidatePath("/directory/" + data.slug);

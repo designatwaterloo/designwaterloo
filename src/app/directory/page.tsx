@@ -1,7 +1,5 @@
-import { createStaticClient } from "@/lib/supabase/static";
+import { getPublicMembers } from "@/lib/supabase/public-members";
 import { Member } from "@/sanity/types";
-import { Member as SupabaseMember } from "@/types/database";
-import { TEST_ACCOUNT_EMAIL_SUFFIX } from "@/lib/supabase/test-accounts";
 import DirectoryClient from "./DirectoryClient";
 import type { Metadata } from "next";
 
@@ -17,8 +15,6 @@ export const metadata: Metadata = {
   },
 };
 
-export const revalidate = 30;
-
 export default async function DirectoryPage({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
@@ -26,20 +22,14 @@ export default async function DirectoryPage({ searchParams }: {
   for (const [key, value] of Object.entries(await searchParams)) {
     for (const item of Array.isArray(value) ? value : value === undefined ? [] : [value]) query.append(key, item);
   }
-  const supabase = createStaticClient();
-
-  const { data } = await supabase
-    .from("members")
-    .select("id, created_at, member_id, first_name, last_name, slug, profile_image_url, school, program, graduating_class, specialties, work_schedule")
-    .eq("onboarding_completed", true)
-    .eq("is_approved", true)
-    .not("school_email", "ilike", `%${TEST_ACCOUNT_EMAIL_SUFFIX}`)
-    .order("member_id", { ascending: true });
-
-  const supabaseMembers = (data || []) as SupabaseMember[];
+  // Reading the search above makes this page render per visit; the list is shared.
+  const supabaseMembers = await getPublicMembers().catch((error) => {
+    console.error("[directory]", error);
+    return [];
+  });
 
   // Transform Supabase data to match existing Member interface
-  const members: Member[] = (supabaseMembers || []).map((m) => ({
+  const members: Member[] = supabaseMembers.map((m) => ({
     _id: m.id,
     _type: "member",
     _createdAt: m.created_at,

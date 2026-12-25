@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
 import Link from "@/components/Link";
 import RejectionModal from "./RejectionModal";
 import styles from "./AdminReviewBar.module.css";
@@ -14,60 +13,50 @@ interface AdminReviewBarProps {
 
 export default function AdminReviewBar({ memberId, memberName }: AdminReviewBarProps) {
   const router = useRouter();
-  const supabase = useMemo(() => createClient(), []);
   const [visible, setVisible] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [showRejectModal, setShowRejectModal] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     requestAnimationFrame(() => setVisible(true));
   }, []);
 
-  const handleApprove = async () => {
+  // The admin page's own routes. They also refresh the shared public pages, and
+  // review-only admins can't write to a member's row from the browser.
+  const review = async (action: "approve" | "reject", body?: { feedback: string }) => {
     setActionLoading(true);
-    const { error } = await supabase
-      .from("members")
-      .update({
-        is_approved: true,
-        review_status: "approved" as const,
-      })
-      .eq("id", memberId);
-
-    if (!error) {
-      router.push("/admin");
-    }
-    setActionLoading(false);
-  };
-
-  const handleRejectConfirm = async (feedback: string) => {
-    setActionLoading(true);
-    const { error } = await supabase
-      .from("members")
-      .update({
-        review_status: "rejected" as const,
-        rejection_feedback: feedback,
-        rejected_at: new Date().toISOString(),
-        is_approved: false,
-      })
-      .eq("id", memberId);
-
-    if (!error) {
+    setError(null);
+    try {
+      const res = await fetch(`/api/admin/members/${memberId}/${action}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body ?? {}),
+      });
+      if (!res.ok) {
+        const reply = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(reply.error || "Couldn’t save your review. Please try again.");
+      }
       setShowRejectModal(false);
       router.push("/admin");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn’t save your review. Please try again.");
     }
     setActionLoading(false);
   };
+  const handleApprove = () => review("approve");
+  const handleRejectConfirm = (feedback: string) => review("reject", { feedback });
 
   return (
     <>
       <div className={`${styles.bar} ${visible ? styles.barVisible : ""}`}>
-        <span className={styles.label}>Previewing profile</span>
+        <span className={styles.label} role={error ? "alert" : undefined}>{error ?? "Previewing profile"}</span>
         <div className={styles.actions}>
           <Link href="/admin" className={styles.backButton}>
             ← Back
           </Link>
           <button
-            onClick={() => setShowRejectModal(true)}
+            onClick={() => { setError(null); setShowRejectModal(true); }}
             disabled={actionLoading}
             className={styles.rejectButton}
           >
@@ -87,6 +76,7 @@ export default function AdminReviewBar({ memberId, memberName }: AdminReviewBarP
         <RejectionModal
           memberName={memberName}
           loading={actionLoading}
+          error={error}
           onConfirm={handleRejectConfirm}
           onCancel={() => setShowRejectModal(false)}
         />

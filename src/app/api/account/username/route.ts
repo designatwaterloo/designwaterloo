@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
+import { refreshPublicMembers } from '@/lib/supabase/public-members';
 import { createClient } from '@/lib/supabase/server';
 import { validateUsername } from '@/lib/usernames';
 export async function POST(request: NextRequest) {
@@ -25,6 +26,7 @@ export async function POST(request: NextRequest) {
       : 'Your username could not be saved. Please try again.';
     return NextResponse.json({ error: message }, { status: conflict ? 409 : 500 });
   }
+  refreshPublicMembers();
   revalidatePath('/directory');
   revalidatePath('/');
   revalidatePath('/[handle]', 'page');

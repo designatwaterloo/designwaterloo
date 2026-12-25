@@ -253,6 +253,7 @@ export function InlineEditProvider({
     refreshMember().catch(() => {});
     fetch("/api/revalidate-profile", {
       method: "POST",
+      keepalive: true,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ slug: memberSlug }),
     }).catch(() => {});

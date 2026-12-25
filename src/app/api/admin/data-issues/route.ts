@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireAdmin, createAdminClient } from "@/lib/supabase/admin-guard";
+import { refreshPublicMembers } from "@/lib/supabase/public-members";
 import { ALLOWED_EMAIL_DOMAINS } from "@/lib/supabase/auth-utils";
 
 export async function GET() {
@@ -99,6 +100,7 @@ export async function POST(request: NextRequest) {
       .eq("id", body.dropId);
     if (delErr)
       return NextResponse.json({ error: delErr.message }, { status: 500 });
+    refreshPublicMembers();
 
     if (drop?.auth_user_id) {
       const { error: linkErr } = await admin
@@ -117,6 +119,7 @@ export async function POST(request: NextRequest) {
       .delete()
       .eq("id", body.memberId);
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    refreshPublicMembers();
     return NextResponse.json({ ok: true });
   }
 

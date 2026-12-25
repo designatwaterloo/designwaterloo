@@ -6,23 +6,15 @@ import Link from "@/components/Link";
 import SkeletonImage from "@/components/SkeletonImage";
 import ScrollReveal from "@/components/ScrollReveal";
 import VimeoBackground from "@/components/VimeoBackground";
-import { createStaticClient } from "@/lib/supabase/static";
-import { Member } from "@/types/database";
-import { TEST_ACCOUNT_EMAIL_SUFFIX } from "@/lib/supabase/test-accounts";
+import { getPublicMembers } from "@/lib/supabase/public-members";
 
 export const revalidate = 30;
 
 export default async function Home() {
-  const supabase = createStaticClient();
-
-  const { data } = await supabase
-    .from("members")
-    .select("id, member_id, first_name, last_name, slug, profile_image_url")
-    .eq("onboarding_completed", true)
-    .eq("is_approved", true)
-    .not("school_email", "ilike", `%${TEST_ACCOUNT_EMAIL_SUFFIX}`);
-
-  const allMembers = (data || []) as Pick<Member, "id" | "member_id" | "first_name" | "last_name" | "slug" | "profile_image_url">[];
+  const allMembers = await getPublicMembers().catch((error) => {
+    console.error("[home]", error);
+    return [];
+  });
 
   // Filter to only show members with profile images, then show random 24 (will be different on each build)
   const members = allMembers

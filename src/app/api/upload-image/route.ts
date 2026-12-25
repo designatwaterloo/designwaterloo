@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { refreshPublicMembers } from "@/lib/supabase/public-members";
 import { createClient as createSupabaseClient } from "@/lib/supabase/server";
 import { createClient } from "@sanity/client";
 import { revalidatePath } from "next/cache";
@@ -99,8 +100,9 @@ export async function POST(request: NextRequest) {
 
     if (slug) {
       try {
+        refreshPublicMembers();
         revalidatePath(`/directory/${slug}`);
-    revalidatePath(`/@${slug}`);
+        revalidatePath(`/@${slug}`);
         revalidatePath("/directory");
       } catch {}
     }

@@ -6,6 +6,7 @@ import styles from "./AdminReviewBar.module.css";
 interface RejectionModalProps {
   memberName: string;
   loading?: boolean;
+  error?: string | null;
   onConfirm: (feedback: string) => void;
   onCancel: () => void;
 }
@@ -13,6 +14,7 @@ interface RejectionModalProps {
 export default function RejectionModal({
   memberName,
   loading = false,
+  error,
   onConfirm,
   onCancel,
 }: RejectionModalProps) {
@@ -34,6 +36,7 @@ export default function RejectionModal({
           rows={4}
           autoFocus
         />
+        {error && <p role="alert" className={styles.modalDescription}>{error}</p>}
         <div className={styles.modalActions}>
           <button
             type="button"
