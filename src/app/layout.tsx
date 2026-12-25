@@ -11,6 +11,10 @@ import { AuthRecovery } from "@/components/auth/AuthRecovery";
 import { AuthProvider } from "@/components/auth/AuthProvider";
 import ImpersonationBanner from "@/components/ImpersonationBanner";
 
+// The CDN keeps a page this many seconds. Without it, pages like /about are kept for
+// a year, and Railway doesn't reliably clear them when a new version goes live.
+export const revalidate = 60;
+
 export const metadata: Metadata = {
   metadataBase: new URL('https://designwaterloo.com'),
   title: "Design Waterloo",
