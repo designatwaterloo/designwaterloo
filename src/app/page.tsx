@@ -11,7 +11,10 @@ import { getPublicMembers } from "@/lib/supabase/public-members";
 export const revalidate = 30;
 
 export default async function Home() {
-  const allMembers = await getPublicMembers();
+  const allMembers = await getPublicMembers().catch((error) => {
+    console.error("[home]", error);
+    return [];
+  });
 
   // Filter to only show members with profile images, then show random 24 (will be different on each build)
   const members = allMembers
