@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
+import { refreshPublicMembers } from '@/lib/supabase/public-members';
 import { createClient } from '@/lib/supabase/server';
 import { createClient as serviceClient } from '@supabase/supabase-js';
 import { validDeletionConfirmation } from '@/lib/account-deletion';
@@ -32,6 +33,7 @@ export async function POST(request: Request) {
   for (const cookie of jar.getAll()) {
     if (cookie.name.startsWith('sb-')) jar.set(cookie.name, '', { maxAge: 0, path: '/' });
   }
+  refreshPublicMembers();
   revalidatePath('/', 'layout');
   revalidatePath('/directory');
   revalidatePath('/@' + member.slug);

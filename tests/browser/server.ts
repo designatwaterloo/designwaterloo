@@ -301,8 +301,10 @@ const server = http.createServer(async (req, res) => {
     }
     const slug = url.searchParams.get("slug"),
       auth = url.searchParams.get("auth_user_id");
+    const approved = url.searchParams.get("is_approved");
     const matches =
-      (!slug || slug === `eq.${member.slug}`) && (!auth || auth === `eq.${id}`);
+      (!slug || slug === `eq.${member.slug}`) && (!auth || auth === `eq.${id}`) &&
+      (!approved || approved === `eq.${member.is_approved}`);
     send(
       req.headers.accept?.includes("application/vnd.pgrst.object")
         ? matches

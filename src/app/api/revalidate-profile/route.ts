@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
+import { refreshPublicMembers } from "@/lib/supabase/public-members";
 import { createClient as createSupabaseClient } from "@/lib/supabase/server";
 
 export async function POST(request: NextRequest) {
@@ -30,6 +31,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
+    refreshPublicMembers();
     revalidatePath(`/directory/${slug}`);
     revalidatePath(`/@${slug}`);
     revalidatePath("/directory");

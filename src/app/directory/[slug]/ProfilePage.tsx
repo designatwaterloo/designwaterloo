@@ -4,11 +4,7 @@ import Footer from "@/components/Footer";
 import Link from "@/components/Link";
 import styles from "./page.module.css";
 import { createClient } from "@/lib/supabase/server";
-import type {
-  Member as SupabaseMember,
-  MemberExperience,
-  MemberLeadership,
-} from "@/types/database";
+import { getSharedProfile, hasSessionCookie, type MemberWithRelations } from "@/lib/supabase/public-members";
 import { notFound } from "next/navigation";
 import { getNextAvailableTerm, getTermsWithStatus } from "@/lib/termUtils";
 import type { Metadata } from "next";
@@ -18,14 +14,11 @@ import type { EditableFields, ExperienceEntry, LeadershipEntry } from "@/compone
 import { PROGRAMS } from "@/data/programs";
 
 
-interface MemberWithRelations extends SupabaseMember {
-  member_experiences: MemberExperience[];
-  member_leadership: MemberLeadership[];
-}
-
-// Deduplicate metadata and page reads only within this server render.
-// This uses the request's authenticated client; no cross-user data cache.
+// Signed-out visitors share a copy of the public profile. A signed-in member's
+// read uses their own client, once per server render, and is never shared.
 const getProfile = cache(async (slug: string) => {
+  const shared = await getSharedProfile(slug);
+  if (shared) return shared;
   const supabase = await createClient();
   const { data, error } = await supabase.from("members")
     .select("*, member_experiences (*), member_leadership (*)")
@@ -70,14 +63,13 @@ export default async function PersonDetail({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const supabase = await createClient();
-
   const member = await getProfile(slug);
   if (!member) {
     notFound();
   }
 
-  const { data: { user } } = await supabase.auth.getUser();
+  const supabase = await createClient();
+  const user = (await hasSessionCookie()) ? (await supabase.auth.getUser()).data.user : null;
   const isOwner = Boolean(user && member.auth_user_id === user.id);
 
   // Only allow the member themselves or an admin to view unapproved / non-approved profiles
