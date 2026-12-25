@@ -24,8 +24,8 @@ const nextConfig: NextConfig = {
   // Vary and cookies. Without these it could answer one visitor with a copy meant for another.
   async headers() {
     return [
-      // Pictures and icons in public/. A deploy clears the CDN's copies.
-      { source: "/:file([^/]+\\.(?:svg|png|jpe?g))", headers: [{ key: "Cache-Control", value: "public, max-age=3600, s-maxage=86400" }] },
+      // Pictures and icons in public/: a replaced one shows within an hour or two.
+      { source: "/:file([^/]+\\.(?:svg|png|jpe?g))", headers: [{ key: "Cache-Control", value: "public, max-age=3600, s-maxage=3600" }] },
       // Signed-in visitors are redirected away from here.
       { source: "/sign-in", headers: PRIVATE },
       // Next's in-app navigation data shares its page's address. Last, so it wins.
