@@ -12,7 +12,8 @@ globalThis.fetch=(async(input:RequestInfo|URL)=>{
  await new Promise(resolve=>setImmediate(resolve));
  return down?new Response('{"message":"down"}',{status:400}):new Response(body,{status:200,headers:{'content-type':'application/json'}});
 }) as typeof fetch;
-const settle=()=>new Promise(resolve=>setTimeout(resolve,20));
+// Waits for the background read to land, however busy the computer is.
+const settle=async()=>{do await new Promise(resolve=>setTimeout(resolve,20));while((globalThis as {__publicMembers?:{reading?:unknown}}).__publicMembers?.reading);};
 const load=()=>import('../src/lib/supabase/public-members');
 const seen=async()=>(await (await load()).getPublicMembers())[0].bio;
 // Outside a server revalidatePath throws; the shared copy is cleared before that.
