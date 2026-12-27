@@ -19,7 +19,6 @@
     "@vercel/analytics": "^1.6.1",
     "@vimeo/player": "^2.30.3",
     "next": "15.5.31",
-    "next-sanity": "^11.6.5",
     "react": "19.1.2",
     "react-dom": "19.1.2"
   },
@@ -27,6 +26,7 @@
     "@electric-sql/pglite": "^0.5.8",
     "@eslint/eslintrc": "^3",
     "@playwright/test": "^1.62.1",
+    "@portabletext/types": "^4.0.3",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
@@ -37,5 +37,10 @@
     "tailwindcss": "^4",
     "tsx": "^4.21.0",
     "typescript": "^5"
+  },
+  "overrides": {
+    "next": {
+      "postcss": "^8.5.35"
+    }
   }
 }
