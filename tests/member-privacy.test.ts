@@ -87,3 +87,21 @@ test('the rollback restores the old rules, and it can be applied again',async()=
  await as(db,'own');assert.deepEqual(await slugs(db),['boss','own','public']);
  await db.exec('reset role');await db.exec(privacy());await as(db,'own');assert.deepEqual(await slugs(db),['own']);
 }finally{await db.close();}});
+test('core team applications work when their table is added after the privacy rules, as on the live database',async()=>{
+ const table='20260912010000_core_team_applications';
+ const db=await setup('drop function public.save_core_team_application(jsonb,integer,boolean);drop table public.core_team_applications;');try{
+ await db.exec(readFileSync(`supabase/migrations/${table}.sql`,'utf8'));
+ await db.exec("update members set school='University of Waterloo',program='Systems Design Engineering',graduating_class='2027',profile_image_url='https://example.test/a.png',bio='Bio',specialties=array['Branding'],onboarding_completed=true where slug='own'");
+ const answers=JSON.stringify({community:'x',interests:'y',proud_of:'z',work_link:'',availability:''});
+ const seen=async()=>(await db.query('select * from core_team_applications')).rows.length;
+ await as(db,'own');await db.query('select save_core_team_application($1,0,false)',[answers]);assert.equal(await seen(),1);
+ await as(db,'boss');assert.equal(await seen(),0,'drafts are private');
+ await as(db,'own');await db.query('select save_core_team_application($1,1,true)',[answers]);
+ await as(db,'boss');assert.equal(await seen(),1,'reviewers see submitted applications');
+ await db.exec("reset role;update members set is_admin=false where slug='boss'");
+ await as(db,'boss');assert.equal(await seen(),0,'other members see nothing');
+ await assert.rejects(db.query("update core_team_applications set status='draft'"),/permission denied/);
+ await db.exec("reset role;select set_config('request.jwt.claim.sub','',false);set role anon");
+ await assert.rejects(seen(),/permission denied/);
+ await assert.rejects(db.query('select save_core_team_application($1,0,false)',[answers]),/permission denied/);
+}finally{await db.close();}});

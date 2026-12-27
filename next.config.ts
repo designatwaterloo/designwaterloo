@@ -11,7 +11,8 @@ const nextConfig: NextConfig = {
       {
         protocol: 'https',
         hostname: 'cdn.sanity.io',
-        pathname: '/images/**',
+        // Only our own pictures: anyone can put a file on Sanity's image host.
+        pathname: '/images/6829eqjs/production/**',
       },
       {
         protocol: 'https',
