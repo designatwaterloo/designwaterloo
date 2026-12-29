@@ -105,3 +105,36 @@ test('core team applications work when their table is added after the privacy ru
  await assert.rejects(seen(),/permission denied/);
  await assert.rejects(db.query('select save_core_team_application($1,0,false)',[answers]),/permission denied/);
 }finally{await db.close();}});
+test('test accounts stay out of public pages, which no longer filter them by address',async()=>{const db=await setup();try{
+ await db.exec(`insert into members(first_name,last_name,slug,school_email,review_status,is_approved,onboarding_completed) values('Demo','S','demo-account','demo@test.designwaterloo.local','approved',true,true);
+ insert into member_experiences(member_id,position_title,company) select id,'Designer',slug from members where slug='demo-account';set role anon;`);
+ assert.deepEqual(await slugs(db),['boss','public']);
+ assert.deepEqual(await slugs(db,'member_experiences','company'),['boss','public']);
+ assert.equal((await db.query<{s:string|null}>("select resolve_username('demo-account') s")).rows[0].s,null);
+}finally{await db.close();}});
+test('the privacy rules can be applied twice, and a column added later starts out private',async()=>{const db=await setup();try{
+ await db.exec(privacy());await db.exec("alter table members add column phone text;set role anon;");
+ assert.deepEqual(await slugs(db),['boss','public']);
+ for(const c of ['school_email','phone'])await assert.rejects(db.query(`select ${c} from members`),/permission denied/,c);
+ await as(db,'own');assert.deepEqual(await slugs(db),['own']);
+}finally{await db.close();}});
+test('review notes on work are private, and the same work stays visible',async()=>{const db=await setup();try{
+ const file='20261229010000_work_review_privacy.sql',notes=['*','rejection_feedback','submitted_at','rejected_at','updated_at'];
+ const sql=readFileSync(`supabase/migrations/${file}`,'utf8');
+ const work=()=>slugs(db,'works');
+ const signedOut=()=>db.exec("reset role;select set_config('request.jwt.claim.sub','',false);set role anon");
+ const everyone=async()=>{const seen:string[][]=[];await signedOut();seen.push(await work());for(const who of ['own','boss'] as const){await as(db,who);seen.push(await work());}await db.exec('reset role');return seen;};
+ await db.exec("update works set rejection_feedback='Synthetic note'");
+ const before=await everyone();assert.deepEqual(before[0],['boss','public']);
+ await signedOut();assert.equal((await db.query('select rejection_feedback from works')).rows.length,2,'readable before');
+ await db.exec('reset role');await db.exec(sql);await db.exec(sql);
+ assert.deepEqual(await everyone(),before);
+ await db.exec('alter table works add column internal_note text');
+ for(const login of [signedOut,()=>as(db,'own')]){await login();
+  for(const c of [...notes,'internal_note'])await assert.rejects(db.query(`select ${c} from works`),/permission denied/,c);
+  await assert.rejects(db.query("select id from works where rejection_feedback like 'S%'"),/permission denied/);}
+ await db.query("update works set title='New title' where slug='own'");
+ await db.exec('reset role;set role service_role');assert.equal((await db.query('select rejection_feedback from works')).rows.length,4);
+ await db.exec('reset role');await db.exec(readFileSync(`supabase/rollback/${file}`,'utf8'));
+ await as(db,'own');assert.ok((await db.query('select * from works')).rows.length);
+}finally{await db.close();}});
