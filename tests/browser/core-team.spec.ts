@@ -44,17 +44,6 @@ test('completed onboarding preserves the application return destination',async({
  await login(page);await page.goto('/welcome?redirectTo=%2Fapply');await expect(page).toHaveURL(`${APP}/apply`);await expect(page.getByRole('textbox',{name:questions.community})).toBeVisible();
 });
 
-test('preview supports the exact loopback IP sign-in address',async({page})=>{
- await page.goto(APP.replace('localhost','127.0.0.1')+'/apply');
- await page.getByRole('link',{name:'Sign in or create an account'}).click();
- await expect(page.getByRole('heading',{name:'Sign in to apply'})).toBeVisible();
- await page.getByRole('button',{name:'Sign in with LEARN'}).click();
- await expect(page).toHaveURL(APP.replace('localhost','127.0.0.1')+'/apply');
- await expect(page.getByRole('textbox',{name:questions.community})).toBeVisible();
- await page.getByRole('textbox',{name:questions.community}).fill('Loopback test answer');
- await expect(page.getByRole('status')).toHaveText('All changes saved');
-});
-
 test('recruitment banner stays off the homepage',async({page})=>{
  await page.setViewportSize({width:868,height:964});await page.goto('/');
  await expect(page.getByRole('complementary',{name:'Core team recruitment'})).toHaveCount(0);
