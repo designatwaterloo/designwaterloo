@@ -25,6 +25,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [actionError, setActionError] = useState<string | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
   const client = useMemo(() => createClient(), []);
   const store = useMemo(() => new SessionStore(client), [client]);
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getServerSnapshot);
@@ -66,13 +67,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     // Let the SDK clear storage and broadcast SIGNED_OUT to other tabs before navigating.
     setActionError(null);
+    // Pages treat this as loading, so none redirects to sign-in before we reach the homepage.
+    setSigningOut(true);
     try {
       const { error } = await client.auth.signOut({ scope: 'local' });
       if (error) throw error;
       window.location.replace('/');
-    } catch { setActionError('Could not sign out. Check your connection and try signing out again.'); }
+    } catch { setSigningOut(false); setActionError('Could not sign out. Check your connection and try signing out again.'); }
   }, [client]);
-  const loading = state.status === 'initializing' || state.status === 'error' ||
+  const loading = signingOut || state.status === 'initializing' || state.status === 'error' ||
     (!!state.session && !state.member && ['loading', 'error', 'idle'].includes(state.memberStatus));
   const value = useMemo(() => ({ user: state.session?.user ?? null, session: state.session,
     member: state.member, loading, error: actionError ?? state.error, retry: store.retry,

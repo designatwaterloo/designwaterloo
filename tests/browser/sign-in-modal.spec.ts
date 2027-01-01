@@ -44,3 +44,12 @@ test('navigation menu sign-in opens one active modal and keeps the page locked',
  await expect(page).toHaveURL(/\/$/);
  await expect(page.getByRole('dialog',{name:'Sign in to Design Waterloo'})).toHaveCount(0);
 });
+
+test('the modal still opens over the page after someone deletes their account',async({page,context,request,baseURL})=>{
+ await page.goto('/sign-in');await page.getByRole('button',{name:'Sign in with LEARN'}).click();
+ await expect(page.getByRole('heading',{name:'Your profile',exact:true})).toBeVisible();
+ const deleted=await context.request.post('/api/account/delete',{headers:{Origin:baseURL!},data:{fullName:'Session Fixture',phrase:'delete my account'}});
+ expect(deleted.status()).toBe(200);
+ const modal=await request.get('/sign-in?_rsc=test',{headers:{RSC:'1','Next-Url':'/directory','Next-Router-Prefetch':'1'}});
+ expect(modal.status()).toBe(200);
+});
