@@ -332,42 +332,41 @@ const server = http.createServer(async (req, res) => {
   }
   send({ error: "Unknown fixture route" }, 404);
 });
+// Tests run against a production build. The development server compiles pages on
+// demand and can hand the browser a half-written script, which fails tests at random.
+const env = {
+  ...process.env,
+  NEXT_BUILD_DIR: process.env.NEXT_BUILD_DIR || ".next-e2e",
+  NEXT_PUBLIC_SUPABASE_URL: `http://${HOST}:${PORT}`,
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: "synthetic-anon-key",
+  SUPABASE_SERVICE_ROLE_KEY: "synthetic-service-key",
+  TEST_LOGIN_ENABLED: "false",
+  CORE_TEAM_APPLICATIONS_OPEN: process.env.DW_TEST_APPLICATIONS_OPEN ?? "true",
+  NEXT_TELEMETRY_DISABLED: "1",
+  SANITY_API_TOKEN: "",
+  NEXT_PUBLIC_SANITY_PROJECT_ID: "synthetic",
+  NEXT_PUBLIC_SANITY_DATASET: "production",
+};
+const next = (...args: string[]) =>
+  spawn(process.execPath, ["node_modules/next/dist/bin/next", ...args], { stdio: "inherit", env });
+
+// The build reads the fixture too, so it starts first.
 server.listen(PORT, HOST, () => {
-  const child = spawn(
-    process.execPath,
-    [
-      "node_modules/next/dist/bin/next",
-      "dev",
-      "--hostname",
-      HOST,
-      "--port",
-      String(new URL(APP).port),
-    ],
-    {
-      stdio: "inherit",
-      env: {
-        ...process.env,
-        NEXT_BUILD_DIR: process.env.NEXT_BUILD_DIR || ".next-e2e",
-        NEXT_PUBLIC_SUPABASE_URL: `http://${HOST}:${PORT}`,
-        NEXT_PUBLIC_SUPABASE_ANON_KEY: "synthetic-anon-key",
-        SUPABASE_SERVICE_ROLE_KEY: "synthetic-service-key",
-        TEST_LOGIN_ENABLED: "false",
-        CORE_TEAM_APPLICATIONS_OPEN: process.env.DW_TEST_APPLICATIONS_OPEN ?? "true",
-        NEXT_TELEMETRY_DISABLED: "1",
-        SANITY_API_TOKEN: "",
-        NEXT_PUBLIC_SANITY_PROJECT_ID: "synthetic",
-        NEXT_PUBLIC_SANITY_DATASET: "production",
-      },
-    },
-  );
+  let child = next("build", "--turbopack"), stopping = false;
   const stop = () => {
+    stopping = true;
     child.kill("SIGTERM");
     server.close();
+  };
+  const finish = (code: number | null) => {
+    server.close();
+    process.exitCode = code ?? 0;
   };
   process.on("SIGTERM", stop);
   process.on("SIGINT", stop);
   child.on("exit", (code) => {
-    server.close();
-    process.exitCode = code ?? 0;
+    if (code !== 0 || stopping) return finish(code);
+    child = next("start", "--hostname", "localhost", "--port", new URL(APP).port);
+    child.on("exit", finish);
   });
 });

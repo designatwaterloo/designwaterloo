@@ -22,6 +22,6 @@ export default defineConfig({
     command: "npx tsx tests/browser/server.ts",
     url: `${app}/sign-in`,
     reuseExistingServer: false,
-    timeout: 120000,
+    timeout: 300000, // includes a production build
   },
 });

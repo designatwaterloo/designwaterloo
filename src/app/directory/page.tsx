@@ -1,5 +1,6 @@
 import { getPublicMembers } from "@/lib/supabase/public-members";
-import { Member } from "@/sanity/types";
+import { Member, SanityImage } from "@/sanity/types";
+import { urlFor } from "@/sanity/lib/image";
 import DirectoryClient from "./DirectoryClient";
 import type { Metadata } from "next";
 
@@ -14,6 +15,19 @@ export const metadata: Metadata = {
     images: ["/ogimage.png"],
   },
 };
+
+// Sanity throws on a link that isn't one of its photos. Show the empty frame for that
+// member instead: the sign-in page draws the directory too, so both would go down.
+function profileImage(url: string | null): SanityImage | undefined {
+  if (!url) return undefined;
+  const image: SanityImage = { _type: "image", asset: { url } };
+  try {
+    urlFor(image).url();
+    return image;
+  } catch {
+    return undefined;
+  }
+}
 
 export default async function DirectoryPage({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -37,14 +51,7 @@ export default async function DirectoryPage({ searchParams }: {
     firstName: m.first_name,
     lastName: m.last_name,
     slug: { current: m.slug },
-    profileImage: m.profile_image_url
-      ? {
-          _type: "image",
-          asset: {
-            url: m.profile_image_url,
-          },
-        }
-      : undefined,
+    profileImage: profileImage(m.profile_image_url),
     school: m.school as Member["school"],
     program: m.program || undefined,
     graduatingClass: m.graduating_class || undefined,

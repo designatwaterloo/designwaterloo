@@ -6,7 +6,7 @@ npx playwright install chromium
 npm run test:browser
 ```
 
-The runner starts the real Next app at **http://localhost:3100**, in a separate
+The runner builds the real Next app and starts it at **http://localhost:3100**, in a separate
 `.next-e2e` build directory, plus a synthetic Supabase HTTP fixture bound only to
 **127.0.0.1:54329**. It overrides Supabase credentials for that child process.
 Port 3000 and real accounts are not used. Do not point these tests at production.
@@ -27,8 +27,8 @@ Coverage:
 The fixture replaces Microsoft/Supabase *services*, not the app's auth code.
 It intentionally does not model all GoTrue/PostgREST behavior or validate real
 JWT signatures. The SQL tests remain the authority for RLS and transactional
-writes. This suite runs the Next development server; the production build is
-validated separately. Browser network requests in the normal test context are
+writes. This suite runs a production build, because the development server can
+serve half-compiled scripts and fail tests at random. Browser network requests in the normal test context are
 restricted to loopback. The browser-relaunch test also uses synthetic credentials.
 
 A timing failure found by these tests: auth-js defers `SIGNED_IN` until after
